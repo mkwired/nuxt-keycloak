@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: keycloak-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: change-me-db-password
+    volumes:
+      - keycloak_postgres_data:/var/lib/postgresql
+    networks:
+      - app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.1
+    container_name: keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: change-me-admin-password
+
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_PORT: 5432
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: change-me-db-password
+
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+
+      KC_SPI_THEME_CACHE_THEMES: "false"
+      KC_SPI_THEME_CACHE_TEMPLATES: "false"
+    volumes:
+      - ./keycloak-themes/company-login:/opt/keycloak/themes/company-login
+      - ./keycloak-import:/opt/keycloak/data/import
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app_net
+
+  nuxt:
+    build:
+      context: ./nuxt-app
+      dockerfile: Dockerfile
+    container_name: nuxt-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NITRO_HOST: 0.0.0.0
+      NITRO_PORT: 3000
+
+      NUXT_SESSION_PASSWORD: password-with-at-least-32-characters
+
+      NUXT_OAUTH_KEYCLOAK_CLIENT_ID: nuxt-client
+      NUXT_OAUTH_KEYCLOAK_CLIENT_SECRET: nuxt-client-secret
+      NUXT_OAUTH_KEYCLOAK_SERVER_URL: http://localhost:8080
+      NUXT_OAUTH_KEYCLOAK_SERVER_URL_INTERNAL: http://keycloak:8080
+      NUXT_OAUTH_KEYCLOAK_REALM: myrealm
+    ports:
+      - "3000:3000"
+    depends_on:
+      - keycloak
+    networks:
+      - app_net
+
+volumes:
+  keycloak_postgres_data:
+
+networks:
+  app_net:
+    driver: bridge

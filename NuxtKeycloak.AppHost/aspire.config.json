@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "NuxtKeycloak.AppHost.csproj"
+  }
+}
