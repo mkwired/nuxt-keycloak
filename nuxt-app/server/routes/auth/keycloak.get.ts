@@ -1,4 +1,9 @@
 export default defineOAuthKeycloakEventHandler({
+  config: {
+    authorizationParams: {
+      prompt: 'login'
+    }
+  },
   async onSuccess(event, { user, tokens }) {
     await setUserSession(event, {
       user: {
